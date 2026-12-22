@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Attica — Nouveau mot de passe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Jost:wght@200;300;400;500&display=swap" rel="stylesheet">
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{--gold:#A8843A;--gold-light:#C9A96E;--dark:#1C1A17;--muted:rgba(28,26,23,.5);--border:rgba(168,132,58,.22);--bg:#faf8f4}
+  body{font-family:'Jost',sans-serif;background:var(--bg);color:var(--dark);min-height:100vh}
+  h1{font-family:'Cormorant Garamond',serif;font-weight:400}
+  a{color:var(--gold)}
+  .hidden{display:none!important}
+  .wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+  .card{width:100%;max-width:400px;background:#fff;border:1px solid var(--border);padding:44px 38px;text-align:center}
+  .card h1{font-size:30px;letter-spacing:.02em}
+  .card .sub{font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:var(--muted);margin:6px 0 24px}
+  .info{font-size:13px;font-weight:300;line-height:1.6;color:var(--dark);margin-bottom:20px}
+  .account{font-size:13px;color:var(--gold);margin-bottom:20px;word-break:break-all}
+  .field{text-align:left;margin-bottom:16px}
+  .field label{display:block;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+  .field input{width:100%;padding:11px 13px;border:1px solid var(--border);background:#fff;font-family:inherit;font-size:14px;color:var(--dark)}
+  .field input:focus{outline:none;border-color:var(--gold)}
+  .hint{font-size:11px;color:var(--muted);text-align:left;margin:-8px 0 16px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:none;cursor:pointer;text-decoration:none;
+       background:var(--gold);color:#fff;font-family:inherit;font-size:12px;letter-spacing:.16em;text-transform:uppercase;
+       padding:12px 20px;transition:background .25s}
+  .btn:hover{background:#8f6f2f}
+  .btn.full{width:100%}
+  .btn[disabled]{opacity:.55;cursor:progress;pointer-events:none}
+  .links{display:flex;flex-direction:column;gap:12px;margin-top:8px}
+  .err{color:#b3261e;font-size:12px;margin-top:12px;min-height:16px;line-height:1.5}
+  .ok{color:#2f6b34;font-size:18px;margin-bottom:18px}
+  .visually-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1>Attica Résidences</h1>
+    <div class="sub">Nouveau mot de passe</div>
+
+    <!-- Chargement -->
+    <div id="v-loading" class="info">Vérification du lien…</div>
+
+    <!-- Lien absent, expiré ou déjà utilisé -->
+    <div id="v-nolink" class="hidden">
+      <p class="info" id="nolink-msg">Cette page s'ouvre depuis le lien de réinitialisation reçu par e-mail.
+        Le lien est valable une seule fois et pendant une durée limitée.</p>
+    </div>
+
+    <!-- Formulaire -->
+    <form id="v-form" class="hidden" autocomplete="on">
+      <p class="info">Choisissez votre nouveau mot de passe pour le compte :</p>
+      <div class="account" id="account-email">info@atticaresidences.ch</div>
+      <input class="visually-hidden" type="email" id="username" name="username" autocomplete="username"
+             value="info@atticaresidences.ch" readonly tabindex="-1" aria-hidden="true">
+      <div class="field">
+        <label for="pw1">Nouveau mot de passe</label>
+        <input id="pw1" name="new-password" type="password" autocomplete="new-password" minlength="10" required>
+      </div>
+      <div class="hint">Au moins 10 caractères.</div>
+      <div class="field">
+        <label for="pw2">Répéter</label>
+        <input id="pw2" name="new-password-repeat" type="password" autocomplete="new-password" minlength="10" required>
+      </div>
+      <button class="btn full" type="submit" id="save">Enregistrer</button>
+      <div class="err" id="form-err"></div>
+    </form>
+
+    <!-- Succès -->
+    <div id="v-done" class="hidden">
+      <div class="ok">Mot de passe enregistré</div>
+      <p class="info">Utilisez désormais ce mot de passe avec l'identifiant info@atticaresidences.ch.</p>
+      <div class="links">
+        <a class="btn full" href="https://www.atticaresidences.ch/fr/page/reception">Réception digitale</a>
+        <a class="btn full" href="admin.html">Gestion des baux</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.107.0/dist/umd/supabase.min.js"
+        integrity="sha384-o+Hkm/usHFhCEWo1Ae1cLsOLiQQNrD2UfI424QDAaiZR7URnC8v35ey7s2sbGZHB"
+        crossorigin="anonymous"></script>
+<script src="assets/js/config.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const show = (id) => {
+    ["v-loading", "v-nolink", "v-form", "v-done"].forEach((v) => $(v).classList.toggle("hidden", v !== id));
+  };
+  const cfg = window.ATTICA_CONFIG || {};
+  if (!cfg.SUPABASE_URL || !window.supabase) {
+    $("nolink-msg").textContent = "Configuration manquante : la page ne peut pas joindre le service.";
+    show("v-nolink");
+    return;
+  }
+
+  // Erreur renvoyée par Supabase dans l'URL (lien expiré ou déjà utilisé)
+  const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+  const query = new URLSearchParams(window.location.search);
+  const urlError = hash.get("error_code") || hash.get("error") || query.get("error_code") || query.get("error");
+
+  const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+  let ready = false;
+
+  function openForm(session) {
+    if (ready || !session) return;
+    ready = true;
+    const email = (session.user && session.user.email) || "info@atticaresidences.ch";
+    $("account-email").textContent = email;
+    $("username").value = email;
+    show("v-form");
+    $("pw1").focus();
+  }
+
+  // Flux implicite : supabase-js lit le jeton (#access_token…&type=recovery) et émet PASSWORD_RECOVERY
+  sb.auth.onAuthStateChange((event, session) => {
+    if (event === "PASSWORD_RECOVERY" || (event === "SIGNED_IN" && session)) openForm(session);
+  });
+
+  async function init() {
+    if (urlError) {
+      $("nolink-msg").textContent = "Ce lien n'est plus valable (expiré ou déjà utilisé). "
+        + "Il faut demander un nouveau lien de réinitialisation.";
+      show("v-nolink");
+      return;
+    }
+    try {
+      // Flux PKCE (?code=…) ou lien avec token_hash (?token_hash=…&type=recovery)
+      if (query.get("code")) {
+        const { data, error } = await sb.auth.exchangeCodeForSession(query.get("code"));
+        if (!error && data && data.session) openForm(data.session);
+      } else if (query.get("token_hash")) {
+        const { data, error } = await sb.auth.verifyOtp({ token_hash: query.get("token_hash"), type: query.get("type") || "recovery" });
+        if (!error && data && data.session) openForm(data.session);
+      }
+      const { data } = await sb.auth.getSession();
+      if (data && data.session) openForm(data.session);
+    } catch (e) { /* traité ci-dessous */ }
+    if (!ready) {
+      // laisse le temps à supabase-js de traiter le jeton de l'URL
+      setTimeout(() => { if (!ready) show("v-nolink"); }, 2500);
+    }
+    // retire le jeton de la barre d'adresse
+    if (window.location.hash || window.location.search) {
+      history.replaceState(null, "", window.location.pathname);
+    }
+  }
+  init();
+
+  $("v-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("form-err").textContent = "";
+    const pw1 = $("pw1").value, pw2 = $("pw2").value;
+    if (pw1.length < 10) { $("form-err").textContent = "Le mot de passe doit contenir au moins 10 caractères."; return; }
+    if (pw1 !== pw2) { $("form-err").textContent = "Les deux mots de passe ne sont pas identiques."; return; }
+    $("save").disabled = true;
+    const { error } = await sb.auth.updateUser({ password: pw1 });
+    $("save").disabled = false;
+    if (error) {
+      const m = (error.message || "").toLowerCase();
+      if (m.indexOf("different") !== -1 || m.indexOf("same") !== -1) {
+        $("form-err").textContent = "Le nouveau mot de passe doit être différent de l'ancien.";
+      } else if (m.indexOf("weak") !== -1 || m.indexOf("password should") !== -1) {
+        $("form-err").textContent = "Mot de passe refusé : trop faible. Choisissez-en un plus long ou plus varié.";
+      } else if (m.indexOf("session") !== -1 || m.indexOf("jwt") !== -1 || m.indexOf("expired") !== -1) {
+        $("form-err").textContent = "Le lien a expiré. Il faut demander un nouveau lien de réinitialisation.";
+      } else {
+        $("form-err").textContent = "Erreur : " + error.message;
+      }
+      return;
+    }
+    show("v-done");
+    // Déconnexion locale : la prochaine connexion se fait avec le nouveau mot de passe
+    try { await sb.auth.signOut({ scope: "local" }); } catch (e2) { /* sans importance */ }
+  });
+})();
+</script>
+</body>
+</html>
