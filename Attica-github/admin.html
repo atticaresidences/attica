@@ -253,7 +253,7 @@
 
   // ---- Data ----
   async function load(){
-    const { data, error } = await sb.from("applications").select("*").order("created_at", { ascending:false });
+    const { data, error } = await sb.from(cfg.TABLE || "baux_applications").select("*").order("created_at", { ascending:false });
     if (error){ alert("Erreur de chargement : " + error.message); return; }
     all = data || [];
     render();
@@ -308,7 +308,7 @@
       for (const [field, arr] of Object.entries(groups)){
         const h = document.createElement("div"); h.className="doc-group"; h.textContent = FIELD_LABELS[field]||field; box.appendChild(h);
         for (const f of arr){
-          const { data } = await sb.storage.from("applications").createSignedUrl(f.path, 300);
+          const { data } = await sb.storage.from(cfg.BUCKET || "baux-applications").createSignedUrl(f.path, 300);
           const el = document.createElement("div"); el.className="doc";
           const kb = f.size ? " · "+Math.round(f.size/1024)+" Ko" : "";
           el.innerHTML = `<span>${esc(f.name)}<small>${kb}</small></span>`;
@@ -327,7 +327,7 @@
   $("d-save").addEventListener("click", async () => {
     if (!current) return;
     const status = $("d-status").value, notes = $("d-notes").value;
-    const { error } = await sb.from("applications").update({ status, notes }).eq("id", current.id);
+    const { error } = await sb.from(cfg.TABLE || "baux_applications").update({ status, notes }).eq("id", current.id);
     if (error){ alert("Erreur : " + error.message); return; }
     current.status = status; current.notes = notes;
     const i = all.findIndex(x => x.id === current.id); if (i>=0){ all[i].status=status; all[i].notes=notes; }
@@ -344,12 +344,12 @@
     try {
       // Delete the row first and confirm a row was actually removed: an RLS-blocked
       // delete returns no error but 0 rows, so .select() lets us detect that.
-      const { data, error } = await sb.from("applications").delete().eq("id", app.id).select("id");
+      const { data, error } = await sb.from(cfg.TABLE || "baux_applications").delete().eq("id", app.id).select("id");
       if (error) throw error;
       if (!data || data.length === 0) throw new Error("Suppression refusée (droits insuffisants ou règle non appliquée dans Supabase).");
       // Row gone -> best-effort remove its files (orphan files are harmless in a private bucket).
       const paths = (Array.isArray(app.files) ? app.files : []).map(f => f.path).filter(Boolean);
-      if (paths.length) { try { await sb.storage.from("applications").remove(paths); } catch (_) {} }
+      if (paths.length) { try { await sb.storage.from(cfg.BUCKET || "baux-applications").remove(paths); } catch (_) {} }
       all = all.filter(x => x.id !== app.id);
       closeDrawer(); render();
     } catch (err) {
@@ -507,7 +507,7 @@
         doc.addPage(); y=56; y=sectionTitle(doc,"Pièces jointes (images)",M,y,GOLD)+6;
         for(const f of imgFiles){
           try{
-            const { data, error } = await sb.storage.from("applications").download(f.path);
+            const { data, error } = await sb.storage.from(cfg.BUCKET || "baux-applications").download(f.path);
             if(error||!data) throw (error||new Error("download"));
             const dataURL=await blobToDataURL(data);
             const fmt=(/png/i.test(f.type)||/\.png$/i.test(f.name||""))?"PNG":"JPEG";
